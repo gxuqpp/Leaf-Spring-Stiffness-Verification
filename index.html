@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>钢板弹簧综合设计计算</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#181818;--s1:#222;--s2:#2b2b2b;--s3:#353535;--s4:#404040;
+  --bd:#484848;--bd2:#5a5a5a;
+  --tx:#f0f0f0;--tx2:#c0c0c0;--tx3:#888;
+  --gr:#4caf7d;--grb:#1a3328;
+  --bl:#5b9bd5;--blb:#152033;
+  --ye:#f0c040;--or:#e8873a;--re:#e05555;
+  --mo:'Courier New',monospace;
+  --sa:'Microsoft YaHei','PingFang SC',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sa);background:var(--bg);color:var(--tx);font-size:16px;line-height:1.6;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── top bar ── */
+.topbar{background:#111;border-bottom:2px solid var(--gr);padding:.9rem 1.5rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;flex-shrink:0}
+.topbar h1{font-size:22px;font-weight:700;color:var(--tx)}
+.topbar .sub{font-size:14px;color:var(--tx3);font-family:var(--mo)}
+
+/* ── shell ── */
+.shell{flex:1;display:grid;grid-template-columns:360px 1fr;min-height:0}
+@media(max-width:900px){.shell{grid-template-columns:1fr}}
+
+/* ── left sidebar ── */
+.sidebar{background:var(--s1);border-right:1px solid var(--bd);overflow-y:auto;padding:1rem}
+
+/* ── main content ── */
+.main{overflow-y:auto;padding:1.2rem 1.5rem 3rem}
+
+/* ── section tabs ── */
+.sec-tabs{display:flex;gap:6px;margin-bottom:1.2rem;flex-wrap:wrap}
+.stab{padding:9px 18px;border:1px solid var(--bd2);border-radius:8px;background:var(--s2);cursor:pointer;font-size:15px;font-weight:600;color:var(--tx3);transition:all .15s}
+.stab:hover{color:var(--tx2);background:var(--s3)}
+.stab.on{border:2px solid var(--gr);background:var(--grb);color:var(--gr)}
+.sec-panel{display:none}.sec-panel.on{display:block}
+
+/* ── panel card ── */
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:1rem}
+.card-head{background:var(--s3);border-bottom:1px solid var(--bd);padding:.65rem 1.1rem;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.card-head.gr{color:var(--gr)}.card-head.bl{color:var(--bl)}.card-head.ye{color:var(--ye)}.card-head.or{color:var(--or)}
+.card-body{padding:1.1rem}
+
+/* ── fields ── */
+.f{margin-bottom:.9rem}
+.f:last-child{margin-bottom:0}
+.f label{display:block;font-size:15px;font-weight:600;color:var(--tx2);margin-bottom:4px}
+.f input,.f select{width:100%;padding:8px 11px;border:1px solid var(--bd2);border-radius:6px;background:var(--s3);color:var(--tx);font-size:16px;font-family:var(--mo);transition:border-color .15s}
+.f input:focus,.f select:focus{outline:none;border-color:var(--gr);box-shadow:0 0 0 3px rgba(76,175,125,.15)}
+.f .hint{font-size:13px;color:var(--tx3);margin-top:3px}
+.sep{height:1px;background:var(--bd);margin:.8rem 0}
+
+/* ── h-grid (per-leaf inputs) ── */
+.h-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}
+.hcell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.hcell .idx{font-size:12px;color:var(--tx3);font-family:var(--mo)}
+.hcell input{width:100%;padding:5px 3px;text-align:center;border:1px solid var(--bd2);border-radius:5px;font-size:15px;font-family:var(--mo);background:var(--s3);color:var(--tx)}
+.hcell input:focus{outline:none;border-color:var(--gr)}
+
+/* ── case tabs (for length section) ── */
+.case-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:.9rem}
+.cbtn{padding:10px 6px;border:1px solid var(--bd2);border-radius:8px;background:var(--s2);cursor:pointer;text-align:center;transition:all .15s}
+.cbtn:hover{border-color:var(--gr)}
+.cbtn.on{border:2px solid var(--gr);background:var(--grb)}
+.cbtn .cnum{font-size:22px;font-weight:700;color:var(--tx3);display:block;font-family:var(--mo)}
+.cbtn.on .cnum{color:var(--gr)}
+.cbtn .cdesc{font-size:13px;color:var(--tx3);line-height:1.4}
+.cbtn.on .cdesc{color:var(--gr)}
+.case-info{font-size:14px;color:var(--tx2);background:var(--s3);border-left:3px solid var(--gr);border-radius:0 6px 6px 0;padding:8px 12px;line-height:1.6;margin-bottom:.9rem}
+
+/* ── buttons ── */
+.btn{width:100%;padding:13px;background:var(--gr);color:#0a1f14;border:none;border-radius:8px;font-size:18px;font-weight:700;cursor:pointer;letter-spacing:.05em;transition:background .15s,transform .1s;margin-top:.4rem}
+.btn:hover{background:#5cc990}.btn:active{transform:scale(.99)}
+.btn-sm{padding:8px 16px;font-size:14px;font-weight:600;background:var(--s3);color:var(--tx2);border:1px solid var(--bd2);border-radius:6px;cursor:pointer;transition:background .15s}
+.btn-sm:hover{background:var(--s4);color:var(--tx)}
+
+/* ── formula box ── */
+.fbox{background:var(--s3);border-left:3px solid var(--ye);border-radius:0 6px 6px 0;padding:.8rem 1rem;margin-bottom:.8rem}
+.fbox .ft{font-size:13px;font-weight:700;color:var(--tx3);letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px}
+.fbox .fl{font-size:15px;font-family:var(--mo);color:var(--ye);line-height:1.9}
+.fbox .fs{font-size:13px;color:var(--tx3);margin-top:2px}
+
+/* ── metrics ── */
+.mrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px;margin-bottom:1rem}
+.mc{background:var(--s1);border:1px solid var(--bd);border-radius:8px;padding:.8rem 1rem}
+.mc.hl{border-color:var(--gr);background:var(--grb)}.mc.hl2{border-color:var(--bl);background:var(--blb)}
+.mc .ml{font-size:13px;color:var(--tx3);margin-bottom:3px;font-weight:600}
+.mc .mv{font-size:24px;font-weight:700;font-family:var(--mo);color:var(--gr)}
+.mc.hl2 .mv{color:var(--bl)}.mc .mu{font-size:13px;color:var(--tx3)}
+
+/* ── tables ── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:500px}
+thead{background:var(--s3)}
+th{padding:9px 11px;text-align:right;font-weight:700;font-size:13px;color:var(--gr);border-bottom:2px solid var(--bd2);white-space:nowrap}
+th:first-child{text-align:center}
+td{padding:8px 11px;text-align:right;border-bottom:1px solid var(--bd);font-family:var(--mo);color:var(--tx);font-size:15px;white-space:nowrap}
+td:first-child{text-align:center;font-weight:700;color:var(--tx2)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--s3)}
+.hl-row td{background:var(--grb)!important;color:#c8f0dc!important}
+.hl-row td:first-child{color:var(--gr)!important}
+.badge-eq{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--grb);color:var(--gr);font-family:var(--sa);border:1px solid var(--gr)}
+.badge-warn{background:#3a2010;color:var(--or);border-color:var(--or)}
+
+/* ── chart ── */
+.chartwrap{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:1.1rem;margin-bottom:1rem}
+.charttitle{font-size:16px;font-weight:700;color:var(--tx2);margin-bottom:.9rem}
+
+/* ── placeholder ── */
+.ph{background:var(--s1);border:2px dashed var(--bd2);border-radius:10px;padding:3rem;text-align:center;color:var(--tx3);font-size:17px;line-height:2.2}
+.ph .big{font-size:48px;opacity:.25;margin-bottom:.4rem}
+
+/* ── sync info ── */
+.sync-info{font-size:13px;color:var(--bl);background:var(--blb);border:1px solid var(--bl);border-radius:6px;padding:6px 12px;margin-bottom:.9rem;display:none}
+user-select: none
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>钢板弹簧综合设计计算工具</h1>
+  <span class="sub">各片长度 · 刚度验算 · 弧高曲率半径核算 · 《汽车设计》第5版 式(7-7)~(7-13)</span>
+</div>
+
+<div class="shell">
+<!-- ===== SIDEBAR ===== -->
+<div class="sidebar">
+
+  <div class="card">
+    <div class="card-head gr">整车基本参数</div>
+    <div class="card-body">
+      <div class="f"><label>主片全长 L (mm)</label>
+        <input type="number" id="pL" value="1500" min="100" step="1" oninput="syncParams()">
+        <span class="hint">弹簧两卷耳中心间距离</span></div>
+      <div class="f"><label>U 形螺栓中心距 s (mm)</label>
+        <input type="number" id="ps" value="215" min="10" step="1" oninput="syncParams()"></div>
+      <div class="f"><label>夹紧系数 k</label>
+        <input type="number" id="pk" value="0.5" min="0" max="1" step="0.1" oninput="syncParams()">
+        <span class="hint">刚性夹紧 0.5；挠性夹紧 0</span></div>
+      <div class="f"><label>总片数 n</label>
+        <input type="number" id="pn" value="9" min="2" max="20" step="1" oninput="rebuildH()"></div>
+      <div class="f"><label>片宽 b (mm)</label>
+        <input type="number" id="pb" value="130" min="10" step="1" oninput="syncParams()"></div>
+      <div class="f"><label>弹性模量 E (MPa)</label>
+        <input type="number" id="pE" value="200000" min="100000" step="1000" oninput="syncParams()"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head ye">各片厚度 h (mm)</div>
+    <div class="card-body">
+      <div class="h-grid" id="h-grid"></div>
+      <span style="font-size:13px;color:var(--tx3);margin-top:6px;display:block">每格对应第 K 片厚度</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head or">弧高计算参数</div>
+    <div class="card-body">
+      <div class="f"><label>满载弧高 f_a (mm)</label>
+        <input type="number" id="pfa" value="15" min="0" max="50" step="1">
+        <span class="hint">典型值 10~20 mm</span></div>
+      <div class="f"><label>悬架静挠度 f_c (mm)</label>
+        <input type="number" id="pfc" value="70" min="10" max="300" step="1">
+        <span class="hint">= g/(2πn₂)²×1000</span></div>
+      <div class="f"><label>经验修正系数 α</label>
+        <input type="number" id="palpha" value="0.92" min="0.8" max="1" step="0.01">
+        <span class="hint">刚度验算，取 0.90~0.94</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head bl">各片预应力 σ₀ᵢ (MPa)</div>
+    <div class="card-body">
+      <div class="h-grid" id="sigma-grid"></div>
+      <span style="font-size:13px;color:var(--tx3);margin-top:6px;display:block">长片取负值，短片取正值；应满足 Σσ₀ᵢWᵢ≈0</span>
+      <div style="margin-top:8px;display:flex;gap:6px">
+        <button class="btn-sm" onclick="autoSigma()">自动分配预应力</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /sidebar -->
+
+<!-- ===== MAIN ===== -->
+<div class="main">
+
+  <div class="sec-tabs">
+    <button class="stab on" data-s="s1">第一部分<br><span style="font-size:12px">各片长度计算</span></button>
+    <button class="stab" data-s="s2">第二部分<br><span style="font-size:12px">刚度验算</span></button>
+    <button class="stab" data-s="s3">第三部分<br><span style="font-size:12px">弧高 &amp; 曲率半径</span></button>
+  </div>
+
+  <!-- ===== SECTION 1: LENGTH ===== -->
+  <div class="sec-panel on" id="s1">
+    <div class="card">
+      <div class="card-head gr">计算情况选择</div>
+      <div class="card-body">
+        <div class="case-grid">
+          <button class="cbtn on" data-c="1"><span class="cnum">①</span><span class="cdesc">前 m 片等长<br>各片等厚</span></button>
+          <button class="cbtn" data-c="2"><span class="cnum">②</span><span class="cdesc">前 m 片等长<br>各片变厚</span></button>
+          <button class="cbtn" data-c="3"><span class="cnum">③</span><span class="cdesc">每片不等长<br>各片等厚</span></button>
+          <button class="cbtn" data-c="4"><span class="cnum">④</span><span class="cdesc">每片不等长<br>各片变厚</span></button>
+        </div>
+        <div class="case-info" id="cinfo"></div>
+        <div id="p-eqh">
+          <div class="f"><label>各片厚度 h (mm)</label>
+            <select id="h_sel"><option value="11">11</option><option value="10">10</option><option value="9">9</option><option value="0">自定义</option></select></div>
+          <div class="f" id="p-cust" style="display:none"><label>自定义厚度</label><input type="number" id="h_cust" value="11" min="1" max="50"></div>
+        </div>
+        <div id="p-varh" style="display:none">
+          <div class="f"><label>厚度由左侧「各片厚度」面板控制</label></div>
+        </div>
+        <div id="p-meq"><div class="sep"></div>
+          <div class="f"><label>等长主片片数 m</label>
+            <input type="number" id="m_eq" value="3" min="1" max="6">
+            <span class="hint">前 m 片长度均等于主片全长 L</span></div>
+        </div>
+        <button class="btn" onclick="calcLen()">▶  计算各片长度</button>
+      </div>
+    </div>
+    <div id="len-result"><div class="ph"><div class="big">∿</div>点击「计算各片长度」查看结果</div></div>
+  </div>
+
+  <!-- ===== SECTION 2: STIFFNESS ===== -->
+  <div class="sec-panel" id="s2">
+    <div class="sync-info" id="sync2">✓ 已使用第一部分计算的各片长度，可在下方直接修改</div>
+    <div class="card">
+      <div class="card-head bl">各片半长输入 l_k (mm) — 用于刚度验算</div>
+      <div class="card-body">
+        <div class="h-grid" id="l-grid"></div>
+        <span style="font-size:13px;color:var(--tx3);margin-top:5px;display:block">从第一部分自动同步，或手动输入（半长 = 全长 / 2）</span>
+        <div style="margin-top:8px">
+          <button class="btn-sm" onclick="calcStiff()">▶  计算刚度</button>
+        </div>
+      </div>
+    </div>
+    <div id="stiff-result"><div class="ph"><div class="big">⚙</div>设置参数后点击「计算刚度」</div></div>
+  </div>
+
+  <!-- ===== SECTION 3: ARC HEIGHT ===== -->
+  <div class="sec-panel" id="s3">
+    <div class="sync-info" id="sync3">✓ 已使用第一部分计算的各片长度，可在下方直接修改</div>
+    <div class="card">
+      <div class="card-head or">各片全长 L_k (mm) — 用于弧高核算</div>
+      <div class="card-body">
+        <div class="h-grid" id="L-grid"></div>
+        <span style="font-size:13px;color:var(--tx3);margin-top:5px;display:block">从第一部分自动同步，或手动输入全长</span>
+        <div style="margin-top:8px">
+          <button class="btn-sm" onclick="calcArc()">▶  计算弧高与曲率半径</button>
+        </div>
+      </div>
+    </div>
+    <div id="arc-result"><div class="ph"><div class="big">〜</div>设置参数后点击「计算弧高与曲率半径」</div></div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+// ─────────────────────────────────────────────
+// Globals
+// ─────────────────────────────────────────────
+const CDESCS={1:'前 m 片等长（长度=L），各片厚度相等。有效片数 n₀=n−m+1。',
+  2:'前 m 片等长（长度=L），各片厚度不相等（由左侧「各片厚度」面板设置）。',
+  3:'每片不等长，各片厚度相等。n₀=n，第2片起逐片缩短。',
+  4:'每片不等长，各片厚度不相等（由左侧「各片厚度」面板设置）。'};
+let curCase=1, allLengths=[], stiffChart=null;
+
+// ─────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────
+const V=id=>parseFloat(document.getElementById(id).value)||0;
+const VI=id=>parseInt(document.getElementById(id).value)||0;
+function fmt(x,d=2){return isFinite(x)?x.toFixed(d):'—'}
+function round5(x){return Math.round(x/5)*5}
+
+function getN(){return VI('pn')}
+function getH(){return Array.from(document.querySelectorAll('#h-grid input')).map(i=>parseFloat(i.value)||0)}
+function getSigma(){return Array.from(document.querySelectorAll('#sigma-grid input')).map(i=>parseFloat(i.value)||0)}
+function getLgrid(){return Array.from(document.querySelectorAll('#l-grid input')).map(i=>parseFloat(i.value)||0)}
+function getLLgrid(){return Array.from(document.querySelectorAll('#L-grid input')).map(i=>parseFloat(i.value)||0)}
+
+// ─────────────────────────────────────────────
+// Build per-leaf grids
+// ─────────────────────────────────────────────
+const DEFAULT_H=[11,11,10,10,10,10,9,9,9,9,9,9,9];
+const DEFAULT_S=[-150,-100,-60,-35,48,63,72,80,80,80,80,80,80];
+function rebuildH(){
+  const n=getN();
+  // h-grid
+  const hg=document.getElementById('h-grid');
+  const hv=Array.from(hg.querySelectorAll('input')).map(i=>parseFloat(i.value));
+  hg.innerHTML='';
+  for(let i=0;i<n;i++){
+    const c=document.createElement('div');c.className='hcell';
+    c.innerHTML=`<span class="idx">K${i+1}</span>`;
+    const inp=document.createElement('input');
+    inp.type='number';inp.min=1;inp.max=50;inp.step=0.5;
+    inp.value=hv[i]!==undefined?hv[i]:(DEFAULT_H[i]||DEFAULT_H[DEFAULT_H.length-1]);
+    inp.oninput=syncParams;
+    c.appendChild(inp);hg.appendChild(c);
+  }
+  // sigma-grid
+  const sg=document.getElementById('sigma-grid');
+  const sv=Array.from(sg.querySelectorAll('input')).map(i=>parseFloat(i.value));
+  sg.innerHTML='';
+  for(let i=0;i<n;i++){
+    const c=document.createElement('div');c.className='hcell';
+    c.innerHTML=`<span class="idx">K${i+1}</span>`;
+    const inp=document.createElement('input');
+    inp.type='number';inp.min=-500;inp.max=500;inp.step=0.1;
+    inp.value=sv[i]!==undefined?sv[i]:(DEFAULT_S[i]||80);
+    c.appendChild(inp);sg.appendChild(c);
+  }
+  // l-grid and L-grid
+  rebuildLGrids();
+  syncParams();
+}
+function rebuildLGrids(){
+  const n=getN();
+  ['l-grid','L-grid'].forEach((gid,ii)=>{
+    const g=document.getElementById(gid);
+    const pv=Array.from(g.querySelectorAll('input')).map(i=>parseFloat(i.value));
+    g.innerHTML='';
+    for(let i=0;i<n;i++){
+      const c=document.createElement('div');c.className='hcell';
+      c.innerHTML=`<span class="idx">K${i+1}</span>`;
+      const inp=document.createElement('input');
+      inp.type='number';inp.min=0;inp.max=5000;inp.step=1;
+      inp.value=pv[i]||0;
+      c.appendChild(inp);g.appendChild(c);
+    }
+  });
+}
+function syncParams(){}
+
+// ─────────────────────────────────────────────
+// Tab navigation
+// ─────────────────────────────────────────────
+document.querySelectorAll('.stab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.stab').forEach(x=>x.classList.toggle('on',x===b));
+  const id=b.dataset.s;
+  document.querySelectorAll('.sec-panel').forEach(p=>p.classList.toggle('on',p.id===id));
+}));
+
+// ─────────────────────────────────────────────
+// Case tabs (length section)
+// ─────────────────────────────────────────────
+document.querySelectorAll('.cbtn').forEach(b=>b.addEventListener('click',()=>{
+  curCase=+b.dataset.c;
+  document.querySelectorAll('.cbtn').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('cinfo').textContent=CDESCS[curCase];
+  document.getElementById('p-eqh').style.display=(curCase===1||curCase===3)?'block':'none';
+  document.getElementById('p-varh').style.display=(curCase===2||curCase===4)?'block':'none';
+  document.getElementById('p-meq').style.display=(curCase===1||curCase===2)?'block':'none';
+}));
+document.getElementById('h_sel').addEventListener('change',function(){
+  document.getElementById('p-cust').style.display=this.value==='0'?'block':'none';
+});
+
+// ─────────────────────────────────────────────
+// SECTION 1: Length calculation
+// ─────────────────────────────────────────────
+function calcLen(){
+  const L=V('pL'), s=V('ps'), n=getN();
+  const m=(curCase===1||curCase===2)?Math.min(VI('m_eq'),n):1;
+  let h_all;
+  if(curCase===1||curCase===3){
+    const sv=document.getElementById('h_sel').value;
+    const hv=sv==='0'?V('h_cust'):parseFloat(sv);
+    h_all=Array(n).fill(hv);
+  } else h_all=getH().slice(0,n);
+
+  let h_eff,n0;
+  if(curCase===1||curCase===2){n0=n-m+1;h_eff=[h_all[0],...h_all.slice(m)];}
+  else{n0=n;h_eff=[...h_all];}
+
+  const h3=h_eff.map(h=>h*h*h);
+  const H=h3.reduce((a,b)=>a+b,0);
+  const tanV=H/((L-s)/2);
+  let cumh3=[0];
+  for(let i=0;i<h3.length;i++) cumh3.push(cumh3[i]+h3[i]);
+
+  const lEff=[L];
+  for(let i=1;i<n0;i++) lEff.push(2*(H-cumh3[i])/tanV+s);
+
+  allLengths=[];let allH=[];
+  if(curCase===1||curCase===2){
+    for(let i=0;i<m;i++){allLengths.push(L);allH.push(h_all[i]);}
+    for(let i=1;i<n0;i++){allLengths.push(lEff[i]);allH.push(h_all[m+i-1]);}
+  } else{allLengths=[...lEff];allH=[...h_all];}
+
+  // push to grids
+  pushLengthsToGrids(allLengths);
+
+  // build result
+  let rows='';
+  let cumS=0;
+  allLengths.forEach((li,i)=>{
+    const h=allH[i],h3v=h*h*h;cumS+=h3v;
+    const isEq=(curCase===1||curCase===2)&&i<m;
+    rows+=`<tr class="${isEq?'hl-row':''}">
+      <td>${i+1}</td><td>${h}</td><td>${h3v}</td><td>${cumS}</td>
+      <td>${fmt(li,2)}</td><td>${round5(li)}</td>
+      <td>${fmt(li/2,2)}</td><td>${round5(li/2)}</td>
+      <td>${isEq?'<span class="badge-eq">= L</span>':''}</td></tr>`;
+  });
+
+  document.getElementById('len-result').innerHTML=`
+    <div class="mrow">
+      <div class="mc hl"><div class="ml">主片全长 L</div><div class="mv">${fmt(L,0)}<span class="mu"> mm</span></div></div>
+      <div class="mc"><div class="ml">H = Σh³</div><div class="mv">${fmt(H,0)}</div></div>
+      <div class="mc"><div class="ml">有效片数 n₀</div><div class="mv">${n0}</div></div>
+      <div class="mc"><div class="ml">最短片全长</div><div class="mv">${fmt(allLengths[allLengths.length-1],1)}<span class="mu"> mm</span></div></div>
+    </div>
+    <div class="card"><div class="card-head gr">各片长度计算结果</div><div class="card-body">
+    <div class="tw"><table>
+      <thead><tr><th>片号</th><th>h</th><th>h³</th><th>Σh³累计</th><th>全长Lᵢ</th><th>圆整</th><th>半长Lᵢ/2</th><th>圆整</th><th>备注</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div></div>
+    <div class="chartwrap"><div class="charttitle">各片全长分布（mm）</div>
+      <div style="position:relative;width:100%;height:260px"><canvas id="lenchart" role="img" aria-label="各片长度分布图"></canvas></div>
+    </div>`;
+
+  new Chart(document.getElementById('lenchart'),{type:'bar',
+    data:{labels:allLengths.map((_,i)=>'K'+(i+1)),
+      datasets:[{data:allLengths.map(v=>+v.toFixed(2)),
+        backgroundColor:allLengths.map((_,i)=>(curCase===1||curCase===2)&&i<m?'#5b9bd5':'#4caf7d'),
+        borderRadius:3,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.toFixed(1)} mm`}}},
+      scales:{x:{ticks:{font:{size:13},color:'#b8b8b8'},grid:{display:false}},
+        y:{ticks:{font:{size:13,family:'Courier New'},color:'#b8b8b8',callback:v=>v+' mm'},grid:{color:'rgba(255,255,255,.07)'}}}}});
+
+  document.getElementById('sync2').style.display='block';
+  document.getElementById('sync3').style.display='block';
+}
+
+function pushLengthsToGrids(lens){
+  ['l-grid','L-grid'].forEach((gid,ii)=>{
+    const inputs=document.querySelectorAll('#'+gid+' input');
+    inputs.forEach((inp,i)=>{
+      if(i<lens.length) inp.value=(ii===0?(lens[i]/2).toFixed(1):lens[i].toFixed(1));
+    });
+  });
+}
+
+// ─────────────────────────────────────────────
+// SECTION 2: Stiffness verification (式7-7)
+// ─────────────────────────────────────────────
+function stiffCalcCore(halfL, h_arr, b, E, alpha){
+  // halfL: array of effective half-lengths (already adjusted for clamp if needed)
+  // Sort by descending length (should already be sorted)
+  const n=halfL.length;
+  const J=h_arr.map(h=>b*h*h*h/12);
+  let cumJ=[J[0]];
+  for(let i=1;i<n;i++) cumJ.push(cumJ[i-1]+J[i]);
+
+  let denom=0;
+  const rows=[];
+  for(let k=0;k<n;k++){
+    const l_next=(k+1<n)?halfL[k+1]:0;
+    const a=halfL[0]-l_next;
+    const Yk=1/cumJ[k];
+    const Yk1=(k+1<n)?1/cumJ[k+1]:0;
+    const contrib=a*a*a*(Yk-Yk1);
+    denom+=contrib;
+    rows.push({k:k+1,l:halfL[k],a:a,cumJ:cumJ[k],Yk:Yk,dYk:(Yk-Yk1),contrib:contrib});
+  }
+  return{c:6*alpha*E/denom, rows:rows, denom:denom};
+}
+
+function calcStiff(){
+  const L=V('pL'),s=V('ps'),k=V('pk'),b=V('pb'),E=V('pE'),alpha=V('palpha');
+  const n=getN();
+  const h_arr=getH().slice(0,n);
+  let halfL=getLgrid().slice(0,n);
+  // fill zeros from main leaf if needed
+  if(halfL.every(v=>v===0)) halfL=Array(n).fill(0).map((_,i)=>L/2*(1-i/(n-1)));
+
+  // free stiffness: use halfL as-is
+  const Rfree=stiffCalcCore([...halfL],h_arr,b,E,alpha);
+  // clamped stiffness: reduce each half-length by 0.5*k*s
+  const eff=0.5*k*s;
+  const halfL_c=halfL.map(l=>Math.max(l-eff,0));
+  const Rclamp=stiffCalcCore(halfL_c,h_arr,b,E,alpha);
+
+  let rows='';
+  Rfree.rows.forEach((r,i)=>{
+    rows+=`<tr>
+      <td>${r.k}</td>
+      <td>${fmt(r.l,1)}</td>
+      <td>${fmt(r.a,1)}</td>
+      <td>${h_arr[i]}</td>
+      <td>${fmt(b*h_arr[i]**3/12,2)}</td>
+      <td>${fmt(r.cumJ,2)}</td>
+      <td>${fmt(r.Yk,6)}</td>
+      <td>${fmt(r.dYk,6)}</td>
+      <td>${fmt(r.contrib,4)}</td>
+    </tr>`;
+  });
+
+  document.getElementById('stiff-result').innerHTML=`
+    <div class="mrow">
+      <div class="mc hl"><div class="ml">自由刚度 c_j</div><div class="mv">${fmt(Rfree.c,3)}<span class="mu"> N/mm</span></div></div>
+      <div class="mc hl2"><div class="ml">夹紧刚度 c_z</div><div class="mv">${fmt(Rclamp.c,3)}<span class="mu"> N/mm</span></div></div>
+      <div class="mc"><div class="ml">6αE</div><div class="mv">${fmt(6*alpha*E,0)}</div></div>
+      <div class="mc"><div class="ml">Σ项（分母）</div><div class="mv">${fmt(Rfree.denom,4)}</div></div>
+    </div>
+    <div class="fbox"><div class="ft">式(7-7)</div>
+      <div class="fl">c = 6αE / [Σ a³_{k+1}(Y_k − Y_{k+1})]</div>
+      <div class="fs">a_{k+1}=l₁−l_{k+1}；Y_k=1/ΣJ_i；J_i=bh³/12；α=${alpha}；E=${E} MPa</div>
+    </div>
+    <div class="card"><div class="card-head bl">刚度计算中间过程（使用原始半长，即自由刚度）</div><div class="card-body">
+    <div class="tw"><table>
+      <thead><tr>
+        <th>片号 k</th><th>半长 l_k</th><th>a_{k+1}=l₁-l_{k+1}</th><th>h_k</th>
+        <th>J_k=bh³/12</th><th>ΣJ累计</th><th>Y_k=1/ΣJ</th><th>Y_k-Y_{k+1}</th>
+        <th>a³×ΔY</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div></div>
+    <div class="card"><div class="card-head bl">夹紧刚度（有效半长 = 半长 - 0.5ks = 半长 - ${fmt(eff,1)} mm）</div><div class="card-body">
+    <div class="tw"><table>
+      <thead><tr><th>片号</th><th>原半长</th><th>有效半长</th><th>a_{k+1}</th><th>ΣJ</th><th>Y_k</th><th>ΔY</th><th>a³×ΔY</th></tr></thead>
+      <tbody>${Rclamp.rows.map((r,i)=>`<tr>
+        <td>${r.k}</td><td>${fmt(halfL[i],1)}</td><td>${fmt(halfL_c[i],1)}</td>
+        <td>${fmt(r.a,1)}</td><td>${fmt(r.cumJ,2)}</td>
+        <td>${fmt(r.Yk,6)}</td><td>${fmt(r.dYk,6)}</td><td>${fmt(r.contrib,4)}</td>
+      </tr>`).join('')}</tbody>
+    </table></div></div></div>`;
+}
+
+// ─────────────────────────────────────────────
+// SECTION 3: Arc height & radius (式7-8 ~ 7-13)
+// ─────────────────────────────────────────────
+function autoSigma(){
+  const n=getN(),b=V('pb');
+  const h_arr=getH().slice(0,n);
+  const W=h_arr.map(h=>b*h*h/6);
+  const sumW=W.reduce((a,x)=>a+x,0);
+  // linear distribution: σ₀ᵢ = A + B*i, with Σσ₀ᵢWᵢ=0 and σ₀₁≈-150 for long leaves
+  // Simple approach: scale from -150 to +80 linearly, then normalize to Σσ₀ᵢWᵢ=0
+  const sigma0=h_arr.map((_,i)=>-150+230*i/(n-1));
+  // adjust to make Σσ₀ᵢWᵢ=0
+  const sumSW=sigma0.reduce((a,x,i)=>a+x*W[i],0);
+  const adj=sumSW/sumW;
+  const sigmaAdj=sigma0.map(s=>s-adj);
+  const inputs=document.querySelectorAll('#sigma-grid input');
+  inputs.forEach((inp,i)=>{if(i<n) inp.value=sigmaAdj[i].toFixed(1);});
+}
+
+function calcArc(){
+  const L=V('pL'),s=V('ps'),E=V('pE'),b=V('pb');
+  const fa=V('pfa'),fc=V('pfc');
+  const n=getN();
+  const h_arr=getH().slice(0,n);
+  const sigma0=getSigma().slice(0,n);
+  const Lfull=getLLgrid().slice(0,n); // full lengths
+
+  // 式7-8: free state assembly arc height
+  const deltaF=s*(3*L-s)*(fa+fc)/(2*L*L);
+  const H0=fc+fa+deltaF;
+  // 式7-9: R₀ = L²/(8H₀)
+  const R0=L*L/(8*H0);
+
+  // Pre-stress check: Σσ₀ᵢWᵢ = 0
+  const W=h_arr.map(h=>b*h*h/6);
+  const sumSW=sigma0.reduce((a,x,i)=>a+x*W[i],0);
+
+  // 式7-10: Rᵢ = R₀/[1 + 2σ₀ᵢR₀/(Ehᵢ)]
+  const factor=sigma0.map((s0,i)=>2*s0*R0/(E*h_arr[i]));
+  const Ri=factor.map(f=>R0/(1+f));
+  // Individual free-state arc height: Hᵢ = Lᵢ²/(8Rᵢ)
+  const Hi=Ri.map((r,i)=>Lfull[i]>0?Lfull[i]*Lfull[i]/(8*r):0);
+
+  // 式7-12, 7-13: assembly arc height verification
+  // 1/R₀_check = Σ(Lᵢ/Rᵢ) / ΣLᵢ
+  const sumLR=Ri.reduce((a,r,i)=>a+(Lfull[i]>0?Lfull[i]/r:0),0);
+  const sumL=Lfull.reduce((a,l)=>a+l,0);
+  const R0check=sumL/sumLR;
+  const Hcheck=L*L/(8*R0check);
+  const Herr=Math.abs(Hcheck-H0)/H0*100;
+
+  let rows='';
+  sigma0.forEach((s0,i)=>{
+    rows+=`<tr>
+      <td>${i+1}</td>
+      <td>${fmt(s0,1)}</td>
+      <td>${fmt(factor[i],4)}</td>
+      <td>${fmt(Ri[i],1)}</td>
+      <td>${Lfull[i]>0?fmt(Lfull[i]*Lfull[i]/8,1):'—'}</td>
+      <td>${Hi[i]>0?fmt(Hi[i],2):'—'}</td>
+    </tr>`;
+  });
+
+  let cumLRows='';
+  let cumL=0,cumLR_sum=0;
+  Ri.forEach((r,i)=>{
+    cumL+=Lfull[i]||0;
+    cumLR_sum+=Lfull[i]>0?Lfull[i]/r:0;
+    cumLRows+=`<tr><td>${i+1}</td><td>${fmt(Ri[i],1)}</td><td>${fmt(Lfull[i]||0,1)}</td>
+      <td>${fmt(cumL,1)}</td><td>${fmt(Lfull[i]>0?Lfull[i]/r:0,4)}</td>
+      <td>${fmt(cumLR_sum,4)}</td></tr>`;
+  });
+
+  const errClass=Herr<5?'hl':'';
+  document.getElementById('arc-result').innerHTML=`
+    <div class="mrow">
+      <div class="mc hl"><div class="ml">自由状态弧高 H₀</div><div class="mv">${fmt(H0,2)}<span class="mu"> mm</span></div></div>
+      <div class="mc hl"><div class="ml">总成曲率半径 R₀</div><div class="mv">${fmt(R0,1)}<span class="mu"> mm</span></div></div>
+      <div class="mc hl2"><div class="ml">核算弧高 H_check</div><div class="mv">${fmt(Hcheck,2)}<span class="mu"> mm</span></div></div>
+      <div class="mc ${errClass}"><div class="ml">弧高误差</div><div class="mv">${fmt(Herr,2)}<span class="mu"> %</span></div></div>
+      <div class="mc"><div class="ml">Δf 修正量</div><div class="mv">${fmt(deltaF,2)}<span class="mu"> mm</span></div></div>
+      <div class="mc"><div class="ml">Σσ₀ᵢWᵢ（应≈0）</div><div class="mv">${fmt(sumSW,1)}</div></div>
+    </div>
+
+    <div class="fbox"><div class="ft">式(7-8) 自由弧高</div>
+      <div class="fl">Δf = s(3L−s)(fₐ+f_c)/(2L²) = ${fmt(deltaF,2)} mm</div>
+      <div class="fl">H₀ = f_c + fₐ + Δf = ${fmt(fc,1)} + ${fmt(fa,1)} + ${fmt(deltaF,2)} = ${fmt(H0,2)} mm</div>
+    </div>
+    <div class="fbox"><div class="ft">式(7-9) 总成曲率半径</div>
+      <div class="fl">R₀ = L²/(8H₀) = ${fmt(L*L,0)}/(8×${fmt(H0,2)}) = ${fmt(R0,1)} mm</div>
+    </div>
+    <div class="fbox"><div class="ft">式(7-10) 各片自由状态曲率半径</div>
+      <div class="fl">Rᵢ = R₀ / [1 + 2σ₀ᵢR₀/(Ehᵢ)]</div>
+    </div>
+
+    <div class="card"><div class="card-head or">各片自由状态曲率半径及弧高</div><div class="card-body">
+    <div class="tw"><table>
+      <thead><tr><th>片号</th><th>预应力σ₀ᵢ (MPa)</th><th>2σ₀ᵢR₀/Ehᵢ</th><th>Rᵢ (mm)</th><th>Lᵢ²/8 (mm²)</th><th>弧高Hᵢ (mm)</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div></div>
+
+    <div class="fbox"><div class="ft">式(7-12)(7-13) 总成弧高核算</div>
+      <div class="fl">1/R₀ = Σ(Lᵢ/Rᵢ) / ΣLᵢ = ${fmt(sumLR,4)} / ${fmt(sumL,1)}</div>
+      <div class="fl">R₀_check = ${fmt(R0check,1)} mm；H_check = L²/(8R₀) = ${fmt(Hcheck,2)} mm</div>
+      <div class="fl">误差 = |${fmt(Hcheck,2)} − ${fmt(H0,2)}| / ${fmt(H0,2)} = <b>${fmt(Herr,2)}%</b> ${Herr<5?'✓ 在5%以内，合格':'⚠ 超过5%，建议重新调整预应力'}</div>
+    </div>
+
+    <div class="card"><div class="card-head or">总成弧高核算过程（式7-12）</div><div class="card-body">
+    <div class="tw"><table>
+      <thead><tr><th>片号</th><th>Rᵢ (mm)</th><th>Lᵢ (mm)</th><th>ΣLᵢ累计</th><th>Lᵢ/Rᵢ</th><th>Σ(Lᵢ/Rᵢ)累计</th></tr></thead>
+      <tbody>${cumLRows}</tbody>
+    </table></div></div></div>`;
+}
+
+// ─────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────
+document.getElementById('cinfo').textContent=CDESCS[1];
+rebuildH();
+document.addEventListener('keydown', e => {
+if (e.key === 'F12' || 
+(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+(e.ctrlKey && e.key === 'U') ||
+(e.ctrlKey && e.key === 'S')) {
+e.preventDefault();
+return false;
+}
+});
+
+</script>
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || 
+        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+        (e.ctrlKey && e.key === 'U') ||
+        (e.ctrlKey && e.key === 'S')) {
+      e.preventDefault();
+      return false;
+    }
+  });
+</script>
+
+</body>
+</html>
